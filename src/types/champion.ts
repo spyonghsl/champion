@@ -20,23 +20,23 @@ export type ChampionVoteTotals = Record<ChampionId, number>
 export const CHAMPIONS: Champion[] = [
     {
         id: 'heracles',
-        displayName: 'Heracles',
+        displayName: 'Heng',
         image: heraclesImage,
 
     },
     {
         id: 'achilles',
-        displayName: 'Achilles',
+        displayName: 'Amy',
         image: achillesImage,
     },
     {
         id: 'perseus',
-        displayName: 'Perseus',
+        displayName: 'Lee',
         image: perseusImage,
     },
     {
         id: 'theseus',
-        displayName: 'Theseus',
+        displayName: 'Steven',
         image: theseusImage,
     },
 ]
