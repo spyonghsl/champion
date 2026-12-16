@@ -175,8 +175,8 @@ interface TiebreakFinalizedResultRecord {
  * RTDB can initially call a transaction updater with an uncached null value.
  * Keep the listener active until completion to avoid aborting on that null.
  * @param {Reference} ref Database location to transition.
- * @param {(value: unknown) => unknown} update Conditional updater.
- * @return {Promise<*>} Result of the transaction.
+ * @param {Function} update Conditional updater.
+ * @return {Promise<object>} Result of the transaction.
  */
 async function transactionWithLoadedValue(
   ref: Reference,
