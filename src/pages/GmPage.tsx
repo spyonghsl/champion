@@ -134,6 +134,7 @@ function GmControls() {
   const [isActing, setIsActing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [finalizationRetryNeeded, setFinalizationRetryNeeded] = useState(false)
 
   useEffect(() => subscribeToCurrentRound(setRound), [])
   useEffect(() => subscribeToLeaderboard(setLeaderboard), [])
@@ -222,8 +223,11 @@ function GmControls() {
     setError(null)
     try {
       await finalizeRound()
+      setFinalizationRetryNeeded(false)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to finalize round.')
+      setFinalizationRetryNeeded(true)
+      const detail = err instanceof Error ? err.message : 'Failed to finalize round.'
+      setError(`${detail} If this round remains closed, retry finalization. The previous elimination decision will be reused.`)
     } finally {
       setIsActing(false)
     }
@@ -371,7 +375,7 @@ function GmControls() {
           onClick={() => void handleFinalizeRound()}
           disabled={isActing}
         >
-          Finalize Result
+          {finalizationRetryNeeded ? 'Retry Finalization' : 'Finalize Result'}
         </button>
       )
     }
