@@ -1402,9 +1402,22 @@ export const finalizeRound = onCall<GameActionRequest>(
 
     const currentRound = snapshotValue as RoundRecord;
     if (currentRound.status === "result") {
+      // A previous request may have finished after the GM client timed out.
+      // Repeated finalization returns the persisted result without replaying
+      // video commands or rewriting scores.
+      const roundNumber = Number(currentRound.roundNumber);
+      const resultSnapshot = await db.ref(
+        `games/${gameId}/roundResults/${roundNumber}`
+      ).get();
+      const persisted = resultSnapshot.val() as RoundResultRecord | null;
+      if (persisted && persisted.status === "finalized" &&
+          isChampionId(persisted.eliminatedChampion) &&
+          currentRound.eliminatedChampion === persisted.eliminatedChampion) {
+        return {ok: true, eliminatedChampion: persisted.eliminatedChampion};
+      }
       throw new HttpsError(
         "failed-precondition",
-        "Round is already finalized."
+        "Round result requires inspection before retrying."
       );
     }
 
