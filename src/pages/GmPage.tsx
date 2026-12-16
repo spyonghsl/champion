@@ -229,11 +229,16 @@ function GmControls() {
     }
   }
 
-  async function handleStartNextRound() {
+  async function handleStartNextRound(skipLeaderboard = false) {
+    if (skipLeaderboard && !confirm(
+      'Skip this round\'s leaderboard and start the next round? The scoreboard may be incomplete. Registrations and scores will be preserved.'
+    )) {
+      return
+    }
     setIsActing(true)
     setError(null)
     try {
-      await startNextRound()
+      await startNextRound(skipLeaderboard)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to start next round.')
     } finally {
@@ -463,6 +468,17 @@ function GmControls() {
                 disabled={isActing}
               >
                 {round.roundNumber === 4 ? 'Build Final Leaderboard' : 'Build Leaderboard'}
+              </button>
+            ) : null}
+
+          {needsLeaderboardBuild && buttonLabel
+            ? (
+              <button
+                type="button"
+                onClick={() => void handleStartNextRound(true)}
+                disabled={isActing}
+              >
+                Emergency: Skip Leaderboard &amp; {buttonLabel}
               </button>
             ) : null}
 
