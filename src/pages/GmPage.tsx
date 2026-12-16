@@ -54,7 +54,7 @@ function GmPage() {
   if (isLoading) {
     return (
       <main>
-        <h1>BATTLE OF CHAMPIONS</h1>
+        <h1>Exam Day</h1>
         <p className="gm-page-subtitle">GM DASHBOARD</p>
         <p>Loading...</p>
       </main>
@@ -64,7 +64,7 @@ function GmPage() {
   if (!user) {
     return (
       <main>
-        <h1>BATTLE OF CHAMPIONS</h1>
+        <h1>Exam Day</h1>
         <p className="gm-page-subtitle">GM DASHBOARD</p>
         <GmLoginForm />
       </main>
@@ -73,7 +73,7 @@ function GmPage() {
 
   return (
     <main>
-      <h1>BATTLE OF CHAMPIONS</h1>
+      <h1>Exam Day</h1>
       <p className="gm-page-subtitle">GM DASHBOARD</p>
       <GmControls />
     </main>
