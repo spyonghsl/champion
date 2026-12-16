@@ -200,7 +200,7 @@ try {
 
   // Duplicate submissions use the same participant identity, not a new user.
   await sleep(Math.max(0, start + 26000 - performance.now()))
-  const duplicates = await Promise.all(
+  const pendingDuplicates = Promise.all(
     participants.slice(0, 10).map((participant, i) =>
       callable('submitChampionChoice', participant.token, {
         championId: CHAMPIONS[(i + 1) % CHAMPIONS.length],
@@ -208,12 +208,14 @@ try {
     )
   )
 
+  // Never delay the GM close to wait for duplicate requests.
   await sleep(Math.max(0, start + WINDOW_MS - performance.now()))
   const closed = await callable('closeVoting', gm.idToken, {})
   if (!closed.ok) {
     throw new Error(`GM close failed: ${JSON.stringify(closed)}`)
   }
   await Promise.all(main)
+  const duplicates = await pendingDuplicates
   const authoritativeRound = await admin('currentRound')
   if (authoritativeRound.status !== 'closed') {
     throw new Error('GM close returned success but round is not closed.')
