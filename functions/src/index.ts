@@ -1266,6 +1266,61 @@ export const startNextRound = onCall<GameActionRequest>(
   }
 );
 
+/**
+ * GM-only recovery for a countdown that did not open voting.
+ * Atomic transition prevents overwriting a round already advanced or closed.
+ */
+export const recoverCountdown = onCall<GameActionRequest>(
+  async (request) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "Authentication is required.");
+    }
+
+    const gameId = request.data?.gameId;
+    if (!isValidGameId(gameId)) {
+      throw new HttpsError("invalid-argument", "A valid gameId is required.");
+    }
+
+    await requireGm(request.auth.uid, gameId);
+
+    const currentRoundRef = getDatabase().ref(`games/${gameId}/currentRound`);
+    const startedAt = Date.now();
+    const result = await currentRoundRef.transaction((current) => {
+      if (!current || typeof current !== "object") {
+        return;
+      }
+      const round = current as CurrentRound;
+      const roundNumber = Number(round.roundNumber);
+      if (round.status !== "countdown" ||
+          !Number.isInteger(roundNumber) ||
+          roundNumber < 1 || roundNumber > 4) {
+        return;
+      }
+      return {
+        ...round,
+        status: "voting",
+        startedAt,
+        endsAt: startedAt + 20000,
+        closedAt: null,
+      };
+    }, undefined, false);
+
+    if (!result.committed) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Round is no longer in countdown. Refresh GM controls before retrying."
+      );
+    }
+
+    logger.warn("GM recovered a round countdown", {
+      gameId,
+      uid: request.auth.uid,
+      roundNumber: result.snapshot.child("roundNumber").val(),
+    });
+    return {ok: true};
+  }
+);
+
 export const finalizeRound = onCall<GameActionRequest>(
   async (request) => {
     if (!request.auth?.uid) {
