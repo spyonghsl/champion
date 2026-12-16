@@ -72,6 +72,30 @@ export async function startDemoRound(): Promise<void> {
     }
 }
 
+export async function recoverCountdown(): Promise<void> {
+    const callable = httpsCallable<{ gameId: string }, CallableResult>(
+        functions,
+        'recoverCountdown',
+        { timeout: 20000 },
+    )
+
+    try {
+        await callable({ gameId: GAME_ID })
+    } catch (error: unknown) {
+        const code = extractCallableCode(error)
+        if (code === 'deadline-exceeded') {
+            throw new Error('Recovery timed out. Check the round status before retrying.', { cause: error })
+        }
+        if (code === 'unauthenticated' || code === 'permission-denied') {
+            throw new Error('Game Master authorization is required.', { cause: error })
+        }
+        if (code === 'failed-precondition') {
+            throw new Error('The round is no longer in countdown. Check the displayed status.', { cause: error })
+        }
+        throw new Error('Unable to open voting. Check the connection and round status.', { cause: error })
+    }
+}
+
 export async function closeVoting(): Promise<void> {
     const callable = httpsCallable<{ gameId: string }, CallableResult>(
         functions,
