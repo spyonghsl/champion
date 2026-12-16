@@ -171,6 +171,31 @@ interface TiebreakFinalizedResultRecord {
 }
 
 /**
+ * Loads a database value before running a conditional transaction.
+ * RTDB can initially call a transaction updater with an uncached null value.
+ * Keep the listener active until completion to avoid aborting on that null.
+ * @param {Reference} ref Database location to transition.
+ * @param {(value: unknown) => unknown} update Conditional updater.
+ * @return {Promise<*>} Result of the transaction.
+ */
+async function transactionWithLoadedValue(
+  ref: Reference,
+  update: (value: unknown) => unknown
+) {
+  let stopListening: (() => void) | undefined;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const onValue = () => resolve();
+      stopListening = () => ref.off("value", onValue);
+      ref.on("value", onValue, reject);
+    });
+    return await ref.transaction(update, undefined, false);
+  } finally {
+    stopListening?.();
+  }
+}
+
+/**
  * Validates champion ids accepted by the game.
  * @param {unknown} value Potential champion id.
  * @return {boolean} True when value is a valid champion id.
@@ -1072,7 +1097,7 @@ export const startDemoRound = onCall<GameActionRequest>(
     }
 
     const startedAt = Date.now();
-    const opened = await currentRoundRef.transaction((current) => {
+    const opened = await transactionWithLoadedValue(currentRoundRef, (current) => {
       if (!current || typeof current !== "object") {
         return;
       }
@@ -1088,7 +1113,7 @@ export const startDemoRound = onCall<GameActionRequest>(
         endsAt: startedAt + 20000,
         closedAt: null,
       };
-    }, undefined, false);
+    });
     if (!opened.committed) {
       logger.info("Countdown already advanced; delayed transition skipped.", {
         gameId,
@@ -1288,7 +1313,7 @@ export const startNextRound = onCall<GameActionRequest>(
     }
 
     const startedAt = Date.now();
-    const opened = await currentRoundRef.transaction((current) => {
+    const opened = await transactionWithLoadedValue(currentRoundRef, (current) => {
       if (!current || typeof current !== "object") {
         return;
       }
@@ -1304,7 +1329,7 @@ export const startNextRound = onCall<GameActionRequest>(
         endsAt: startedAt + 20000,
         closedAt: null,
       };
-    }, undefined, false);
+    });
     if (!opened.committed) {
       logger.info("Countdown already advanced; delayed transition skipped.", {
         gameId,
@@ -1334,7 +1359,7 @@ export const recoverCountdown = onCall<GameActionRequest>(
 
     const currentRoundRef = getDatabase().ref(`games/${gameId}/currentRound`);
     const startedAt = Date.now();
-    const result = await currentRoundRef.transaction((current) => {
+    const result = await transactionWithLoadedValue(currentRoundRef, (current) => {
       if (!current || typeof current !== "object") {
         return;
       }
@@ -1352,7 +1377,7 @@ export const recoverCountdown = onCall<GameActionRequest>(
         endsAt: startedAt + 20000,
         closedAt: null,
       };
-    }, undefined, false);
+    });
 
     if (!result.committed) {
       throw new HttpsError(
