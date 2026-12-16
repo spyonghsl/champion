@@ -141,6 +141,11 @@ function GmControls() {
   useEffect(() => subscribeToFinalResult(setFinalResult), [])
   useEffect(() => subscribeToTiebreak(setTiebreak), [])
 
+  // A new round must not inherit the previous round's retry warning.
+  useEffect(() => {
+    setFinalizationRetryNeeded(false)
+  }, [round?.roundNumber])
+
   // Auto-clear success message after 3 seconds
   useEffect(() => {
     if (!successMessage) return
