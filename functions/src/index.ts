@@ -31,6 +31,7 @@ interface SubmitChampionChoiceRequest {
 
 interface GameActionRequest {
   gameId?: unknown;
+  skipLeaderboard?: unknown;
 }
 
 interface BuildLeaderboardRequest {
@@ -1214,10 +1215,18 @@ export const startNextRound = onCall<GameActionRequest>(
       const leaderboardRoundNumber = toFiniteNumber(leaderboardSnapshot.val());
 
       if (leaderboardRoundNumber !== roundNumber) {
-        throw new HttpsError(
-          "failed-precondition",
-          "Build leaderboard before starting the next round."
-        );
+        if (request.data?.skipLeaderboard !== true) {
+          throw new HttpsError(
+            "failed-precondition",
+            "Build leaderboard before starting the next round."
+          );
+        }
+        logger.warn("GM bypassed missing leaderboard to advance round", {
+          gameId,
+          uid: request.auth.uid,
+          roundNumber,
+          nextRoundNumber,
+        });
       }
     }
 
