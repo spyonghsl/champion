@@ -40,6 +40,7 @@ interface SubmitChampionChoiceRequest {
 interface GameActionRequest {
   gameId?: unknown;
   skipLeaderboard?: unknown;
+  testFailAfterFinalizationClaim?: unknown;
 }
 
 interface BuildLeaderboardRequest {
@@ -1589,6 +1590,29 @@ export const finalizeRound = onCall<GameActionRequest>(
 
     const authoritativeEliminatedChampion = storedResult.eliminatedChampion;
     const authoritativeVideoCommandId = storedResult.videoCommandId;
+
+    // Intentional failure is permitted ONLY in the isolated local demo.
+    // The authoritative result has already been saved; publication has not.
+    const injectLocalFailure =
+      process.env.GCLOUD_PROJECT === "demo-exam-day-resilience" &&
+      !!process.env.FIREBASE_DATABASE_EMULATOR_HOST &&
+      !!process.env.FIREBASE_AUTH_EMULATOR_HOST &&
+      gameId === "game001" &&
+      roundNumber === 4 &&
+      request.data?.testFailAfterFinalizationClaim === true;
+
+    if (injectLocalFailure) {
+      logger.warn("EMULATOR TEST: finalization interrupted after claim", {
+        gameId,
+        roundNumber,
+        eliminatedChampion: authoritativeEliminatedChampion,
+        videoCommandId: authoritativeVideoCommandId,
+      });
+      throw new HttpsError(
+        "internal",
+        "Emulator-only simulated failure after finalization claim."
+      );
+    }
 
     const updates: Record<string, unknown> = {
       "currentRound/status": "result",
