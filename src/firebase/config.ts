@@ -11,7 +11,7 @@ const firebaseConfig = emulatorMode
   ? {
       apiKey: 'demo-exam-day-resilience',
       authDomain: 'demo-exam-day-resilience.firebaseapp.com',
-      databaseURL: 'http://127.0.0.1:9000?ns=demo-exam-day-resilience-default-rtdb',
+      databaseURL: 'https://demo-exam-day-resilience-default-rtdb.firebaseio.com',
       projectId: 'demo-exam-day-resilience',
       storageBucket: 'demo-exam-day-resilience.appspot.com',
       messagingSenderId: '000000000000',
