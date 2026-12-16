@@ -88,3 +88,32 @@ Do NOT copy `dist-emulator/` to Nginx. Keep emulator tooling on loopback.
 
 **No deployment, merge to main, or Firebase rules change is authorized by
 this document.**
+
+## Production Cloud Functions revision baseline (recorded 2026-12-16)
+
+Project: `champion-2026-fcbd8`; region: `us-central1`.
+User manually inspected the currently active (100%-traffic) Cloud Run revision for each function:
+
+| Callable function | Baseline revision |
+|---|---|
+| buildLeaderboard | `buildleaderboard-00002-yan` |
+| closeTiebreakVoting | `closetiebreakvoting-00002-gow` |
+| closeVoting | `closevoting-00002-sej` |
+| finalizeRound | `finalizeround-00002-guz` |
+| finalizeTiebreak | `finalizetiebreak-00002-rox` |
+| prepareFinalResult | `preparefinalresult-00002-sow` |
+| resetGame | `resetgame-00002-cut` |
+| startDemoRound | `startdemoround-00002-pay` |
+| startNextRound | `startnextround-00002-koy` |
+| startTiebreak | `starttiebreak-00002-wuv` |
+| submitChampionChoice | `submitchampionchoice-00002-wek` |
+| submitTiebreakChoice | `submittiebreakchoice-00002-roj` |
+
+These names are inventory evidence, **not proof that rollback to these revisions will work**. Cloud Run functions deployment controls may differ from regular Cloud Run services; validate the supported restoration mechanism before production deployment. Reconfirm revision availability and compatibility at rollback time.
+
+Verified local backups reported by operator:
+- RTDB export `/home/hsl/champion-production-backups/database-20261216-054609.json` (JSON validation PASS, 7 KB; SHA-256 `65491c0ddd6979366e2bf61ffd7fb14ccb6f3a2ae830c5d52bb5ce33d1efd56e`).
+- Nginx frontend archive `/home/hsl/champion-production-backups/frontend-20261216-054429.tar.gz` (gzip validation PASS, 627 KB).
+- Published RTDB rules backup reported as saved by operator but checksum/readback **not independently verified**.
+
+Keep backups restricted, off-repository and off the public web root.
