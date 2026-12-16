@@ -1100,22 +1100,23 @@ export const startDemoRound = onCall<GameActionRequest>(
     const opened = await transactionWithLoadedValue(
       currentRoundRef,
       (current) => {
-      if (!current || typeof current !== "object") {
-        return;
+        if (!current || typeof current !== "object") {
+          return;
+        }
+        const latest = current as CurrentRound;
+        if (latest.status !== "countdown" ||
+            Number(latest.roundNumber) !== 1) {
+          return;
+        }
+        return {
+          ...latest,
+          status: "voting",
+          startedAt,
+          endsAt: startedAt + 20000,
+          closedAt: null,
+        };
       }
-      const latest = current as CurrentRound;
-      if (latest.status !== "countdown" ||
-          Number(latest.roundNumber) !== 1) {
-        return;
-      }
-      return {
-        ...latest,
-        status: "voting",
-        startedAt,
-        endsAt: startedAt + 20000,
-        closedAt: null,
-      };
-    });
+    );
     if (!opened.committed) {
       logger.info("Countdown already advanced; delayed transition skipped.", {
         gameId,
@@ -1318,22 +1319,23 @@ export const startNextRound = onCall<GameActionRequest>(
     const opened = await transactionWithLoadedValue(
       currentRoundRef,
       (current) => {
-      if (!current || typeof current !== "object") {
-        return;
+        if (!current || typeof current !== "object") {
+          return;
+        }
+        const latest = current as CurrentRound;
+        if (latest.status !== "countdown" ||
+            Number(latest.roundNumber) !== nextRoundNumber) {
+          return;
+        }
+        return {
+          ...latest,
+          status: "voting",
+          startedAt,
+          endsAt: startedAt + 20000,
+          closedAt: null,
+        };
       }
-      const latest = current as CurrentRound;
-      if (latest.status !== "countdown" ||
-          Number(latest.roundNumber) !== nextRoundNumber) {
-        return;
-      }
-      return {
-        ...latest,
-        status: "voting",
-        startedAt,
-        endsAt: startedAt + 20000,
-        closedAt: null,
-      };
-    });
+    );
     if (!opened.committed) {
       logger.info("Countdown already advanced; delayed transition skipped.", {
         gameId,
@@ -1366,24 +1368,25 @@ export const recoverCountdown = onCall<GameActionRequest>(
     const result = await transactionWithLoadedValue(
       currentRoundRef,
       (current) => {
-      if (!current || typeof current !== "object") {
-        return;
+        if (!current || typeof current !== "object") {
+          return;
+        }
+        const round = current as CurrentRound;
+        const roundNumber = Number(round.roundNumber);
+        if (round.status !== "countdown" ||
+            !Number.isInteger(roundNumber) ||
+            roundNumber < 1 || roundNumber > 4) {
+          return;
+        }
+        return {
+          ...round,
+          status: "voting",
+          startedAt,
+          endsAt: startedAt + 20000,
+          closedAt: null,
+        };
       }
-      const round = current as CurrentRound;
-      const roundNumber = Number(round.roundNumber);
-      if (round.status !== "countdown" ||
-          !Number.isInteger(roundNumber) ||
-          roundNumber < 1 || roundNumber > 4) {
-        return;
-      }
-      return {
-        ...round,
-        status: "voting",
-        startedAt,
-        endsAt: startedAt + 20000,
-        closedAt: null,
-      };
-    });
+    );
 
     if (!result.committed) {
       throw new HttpsError(
