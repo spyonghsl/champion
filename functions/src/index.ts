@@ -11,7 +11,7 @@ import {HttpsError, onCall} from "firebase-functions/v2/https";
 setGlobalOptions({maxInstances: 10});
 
 // Local demo project uses an explicit database namespace to match the
-// emulator-only frontend and seed script. Production initialization is unchanged.
+// emulator-only frontend and seed script. Production stays unchanged.
 const localDemoProject = process.env.GCLOUD_PROJECT ===
   "demo-exam-day-resilience" &&
   !!process.env.FIREBASE_DATABASE_EMULATOR_HOST;
