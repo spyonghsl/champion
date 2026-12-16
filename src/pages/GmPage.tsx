@@ -134,17 +134,12 @@ function GmControls() {
   const [isActing, setIsActing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
-  const [finalizationRetryNeeded, setFinalizationRetryNeeded] = useState(false)
+  const [finalizationRetryRound, setFinalizationRetryRound] = useState<number | null>(null)
 
   useEffect(() => subscribeToCurrentRound(setRound), [])
   useEffect(() => subscribeToLeaderboard(setLeaderboard), [])
   useEffect(() => subscribeToFinalResult(setFinalResult), [])
   useEffect(() => subscribeToTiebreak(setTiebreak), [])
-
-  // A new round must not inherit the previous round's retry warning.
-  useEffect(() => {
-    setFinalizationRetryNeeded(false)
-  }, [round?.roundNumber])
 
   // Auto-clear success message after 3 seconds
   useEffect(() => {
@@ -228,9 +223,9 @@ function GmControls() {
     setError(null)
     try {
       await finalizeRound()
-      setFinalizationRetryNeeded(false)
+      setFinalizationRetryRound(null)
     } catch (err: unknown) {
-      setFinalizationRetryNeeded(true)
+      setFinalizationRetryRound(round?.roundNumber ?? null)
       const detail = err instanceof Error ? err.message : 'Failed to finalize round.'
       setError(`${detail} If this round remains closed, retry finalization. The previous elimination decision will be reused.`)
     } finally {
@@ -380,7 +375,7 @@ function GmControls() {
           onClick={() => void handleFinalizeRound()}
           disabled={isActing}
         >
-          {finalizationRetryNeeded ? 'Retry Finalization' : 'Finalize Result'}
+          {finalizationRetryRound === round.roundNumber ? 'Retry Finalization' : 'Finalize Result'}
         </button>
       )
     }
