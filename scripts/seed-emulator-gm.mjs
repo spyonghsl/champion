@@ -43,7 +43,8 @@ if (!authResponse.ok && user?.error?.message === 'EMAIL_EXISTS') {
   })
   user = await signInResponse.json()
   if (!signInResponse.ok || !user.localId) {
-    throw new Error('Local GM already exists, but this password did not sign in. Use the original LOCAL test password; do not use the production GM password.')
+    const reason = typeof user?.error?.message === 'string' ? user.error.message : 'UNKNOWN_AUTH_ERROR'
+    throw new Error(`LOCAL Authentication Emulator sign-in failed (HTTP ${signInResponse.status}, ${reason}). Verify the test account password and that the Emulator UI is using project ${PROJECT}.`)
   }
   reused = true
 } else if (!authResponse.ok || !user.localId) {
