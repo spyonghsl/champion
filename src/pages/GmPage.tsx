@@ -7,6 +7,7 @@ import {
   buildLeaderboard,
   closeTiebreakVoting,
   closeVoting,
+  recoverCountdown,
   finalizeRound,
   finalizeTiebreak,
   prepareFinalResult,
@@ -188,6 +189,22 @@ function GmControls() {
     }
   }
 
+  async function handleRecoverCountdown() {
+    if (!confirm('Open voting now? Use only if the countdown did not advance automatically.')) {
+      return
+    }
+    setIsActing(true)
+    setError(null)
+    try {
+      await recoverCountdown()
+      setSuccessMessage('Voting opened.')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to recover countdown.')
+    } finally {
+      setIsActing(false)
+    }
+  }
+
   async function handleCloseVoting() {
     setIsActing(true)
     setError(null)
@@ -316,7 +333,18 @@ function GmControls() {
     }
 
     if (round.status === 'countdown') {
-      return <p>Countdown in progress. Waiting to open voting...</p>
+      return (
+        <>
+          <p>Countdown in progress. Voting normally opens automatically.</p>
+          <button
+            type="button"
+            onClick={() => void handleRecoverCountdown()}
+            disabled={isActing}
+          >
+            Emergency: Open Voting Now
+          </button>
+        </>
+      )
     }
 
     if (round.status === 'voting') {
