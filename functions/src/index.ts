@@ -1097,7 +1097,9 @@ export const startDemoRound = onCall<GameActionRequest>(
     }
 
     const startedAt = Date.now();
-    const opened = await transactionWithLoadedValue(currentRoundRef, (current) => {
+    const opened = await transactionWithLoadedValue(
+      currentRoundRef,
+      (current) => {
       if (!current || typeof current !== "object") {
         return;
       }
@@ -1313,7 +1315,9 @@ export const startNextRound = onCall<GameActionRequest>(
     }
 
     const startedAt = Date.now();
-    const opened = await transactionWithLoadedValue(currentRoundRef, (current) => {
+    const opened = await transactionWithLoadedValue(
+      currentRoundRef,
+      (current) => {
       if (!current || typeof current !== "object") {
         return;
       }
@@ -1359,7 +1363,9 @@ export const recoverCountdown = onCall<GameActionRequest>(
 
     const currentRoundRef = getDatabase().ref(`games/${gameId}/currentRound`);
     const startedAt = Date.now();
-    const result = await transactionWithLoadedValue(currentRoundRef, (current) => {
+    const result = await transactionWithLoadedValue(
+      currentRoundRef,
+      (current) => {
       if (!current || typeof current !== "object") {
         return;
       }
