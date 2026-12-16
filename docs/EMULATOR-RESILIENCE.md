@@ -92,3 +92,57 @@ The script and fault flag are emulator-test tools. They must not be used with
 production accounts, data or endpoints. This tests a single interruption
 scenario, not simultaneous competing finalization requests or a server crash
 in every possible instruction boundary.
+
+## 7. Five-hundred-participant vote load test
+
+The script `scripts/load-test-500.mjs` uses **only** loopback ports
+9099 (anonymous Authentication), 9000 (Realtime Database), and 5001
+(Functions), with the fixed Firebase demo project ID.
+
+It creates 500 anonymous emulator users, adds synthetic participant profiles
+(no real photos or employee data), and starts Round 2 in a **unique**
+`loadtest<timestamp>` game ID. It deliberately does not use `game001`.
+It then schedules 500 requests across the first 25 seconds of a 30-second
+window, attempts 10 duplicate submissions, and issues GM `closeVoting`
+at the 30-second mark. After the requests finish, it finalizes the round
+and compares recorded votes, live totals, and scores.
+
+The harness bypasses the real selfie upload and registration UI to focus on
+authenticated **vote submission and GM control load**; it is not a full
+end-to-end registration or real-device browser load test.
+
+Keep the emulator running and from a separate terminal run:
+
+```bash
+cd ~/champion-game-2026
+git pull
+node --check scripts/load-test-500.mjs
+read -rs -p "LOCAL emulator GM password: " EXAM_DAY_TEST_GM_PASSWORD; echo
+export EXAM_DAY_TEST_GM_PASSWORD
+node scripts/load-test-500.mjs
+unset EXAM_DAY_TEST_GM_PASSWORD
+```
+
+The report is written to the ignored local directory
+`emulator-data/loadtest<timestamp>-report.json`. It contains aggregate
+statistics, no access tokens or passwords. Test users and the synthetic game
+remain in the emulator after completion, so repeated runs use new game IDs
+and consume additional emulator memory. Restarting the emulator without an
+import/export clears its data.
+
+Interpretation:
+- p95/p99 latency and observed success/failure describe client outcomes.
+- Stored submissions can exceed reported successful calls if a client timed out
+  after the server committed the vote.
+- The tally comparison uses only submissions at/before server `closedAt`.
+- A successful load test should complete GM close and finalization, show
+  matching authoritative/live totals, and preserve exactly one submission
+  per registered user.
+- Because the GM close competes with in-flight requests, rejected or
+  removed votes at the window boundary are **not automatically a bug**.
+  Evaluate the reported failure codes and surviving submissions.
+
+Do not use the harness against production or a live event. It is a
+single-host emulator test, not a calibrated prediction of production
+Firebase capacity, real client radio-network delays, or the performance
+of 500 concurrent selfie uploads.
