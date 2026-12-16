@@ -163,15 +163,15 @@ export async function finalizeRound(): Promise<ChampionId> {
     }
 }
 
-export async function startNextRound(): Promise<number> {
-    const callable = httpsCallable<{ gameId: string }, StartNextRoundResult>(
+export async function startNextRound(skipLeaderboard = false): Promise<number> {
+    const callable = httpsCallable<{ gameId: string; skipLeaderboard?: boolean }, StartNextRoundResult>(
         functions,
         'startNextRound',
     { timeout: 20000 },
     )
 
     try {
-        const response = await callable({ gameId: GAME_ID })
+        const response = await callable({ gameId: GAME_ID, skipLeaderboard })
         return response.data.roundNumber
     } catch (error: unknown) {
         const code = extractCallableCode(error)
