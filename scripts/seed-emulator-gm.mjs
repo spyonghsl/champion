@@ -25,8 +25,28 @@ const authResponse = await fetch(authUrl, {
     returnSecureToken: true,
   }),
 })
-const user = await authResponse.json()
-if (!authResponse.ok || !user.localId) {
+let user = await authResponse.json()
+let reused = false
+
+if (!authResponse.ok && user?.error?.message === 'EMAIL_EXISTS') {
+  // A previous emulator run already created this account. Authenticate with
+  // the supplied LOCAL test password instead of deleting existing test data.
+  const signInUrl = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo'
+  const signInResponse = await fetch(signInUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      email: EMAIL,
+      password,
+      returnSecureToken: true,
+    }),
+  })
+  user = await signInResponse.json()
+  if (!signInResponse.ok || !user.localId) {
+    throw new Error('Local GM already exists, but this password did not sign in. Use the original LOCAL test password; do not use the production GM password.')
+  }
+  reused = true
+} else if (!authResponse.ok || !user.localId) {
   throw new Error(`Auth emulator registration failed: ${JSON.stringify(user)}`)
 }
 
@@ -39,6 +59,6 @@ const permissionResponse = await fetch(permissionUrl, {
 if (!permissionResponse.ok) {
   throw new Error(`Emulator GM allowlist failed: HTTP ${permissionResponse.status} ${await permissionResponse.text()}`)
 }
-console.log('LOCAL test GM created and authorized. UID:', user.localId)
+console.log(reused ? 'Existing LOCAL test GM authorized. UID:' : 'LOCAL test GM created and authorized. UID:', user.localId)
 console.log('Email:', EMAIL)
 console.log('Game:', GAME, 'Project:', PROJECT)
