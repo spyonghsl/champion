@@ -94,6 +94,7 @@ async function createParticipant() {
 }
 
 async function callable(name, token, payload) {
+  const started = performance.now()
   try {
     const result = await jsonRequest(
       `${functionHost}/${PROJECT}/us-central1/${name}`,
@@ -113,9 +114,17 @@ async function callable(name, token, payload) {
       code: result.body?.error?.status ?? 'UNKNOWN',
     }
   } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    const cause = error instanceof Error && error.cause instanceof Error
+      ? error.cause.message
+      : null
     return {
-      ok: false, ms: null, http: null,
+      ok: false,
+      ms: Math.round(performance.now() - started),
+      http: null,
       code: error instanceof Error ? error.name : 'NETWORK_ERROR',
+      reason,
+      cause,
     }
   }
 }
@@ -211,14 +220,52 @@ try {
   // Never delay the GM close to wait for duplicate requests.
   await sleep(Math.max(0, start + WINDOW_MS - performance.now()))
   const closed = await callable('closeVoting', gm.idToken, {})
-  if (!closed.ok) {
-    throw new Error(`GM close failed: ${JSON.stringify(closed)}`)
-  }
+  console.log('GM Close Voting response:', JSON.stringify(closed))
   await Promise.all(main)
   const duplicates = await pendingDuplicates
-  const authoritativeRound = await admin('currentRound')
+
+  // Always collect participant outcomes, even if the GM request failed.
+  const voteSummary = {}
+  for (const vote of votes) {
+    if (!vote?.ok) {
+      const code = vote?.code ?? 'MISSING_RESULT'
+      voteSummary[code] = (voteSummary[code] ?? 0) + 1
+    }
+  }
+  report.voteOutcomes = {
+    successful: votes.filter((v) => v?.ok).length,
+    failed: COUNT - votes.filter((v) => v?.ok).length,
+    failureCodes: voteSummary,
+    sampleTransportFailures: votes.filter((v) => v?.http === null)
+      .slice(0, 5),
+  }
+  report.gmClose = closed
+  console.log('Vote outcomes:', JSON.stringify(report.voteOutcomes))
+
+  // Do not retry a possibly committed GM action without checking state.
+  let authoritativeRound
+  try {
+    authoritativeRound = await admin('currentRound')
+    report.roundAfterClose = {
+      roundNumber: authoritativeRound?.roundNumber,
+      status: authoritativeRound?.status,
+      closedAt: authoritativeRound?.closedAt,
+    }
+  } catch (error) {
+    report.roundReadError = error instanceof Error
+      ? error.message : String(error)
+    throw new Error('Cannot verify synthetic round state after GM close.')
+  }
   if (authoritativeRound.status !== 'closed') {
-    throw new Error('GM close returned success but round is not closed.')
+    throw new Error(
+      `GM close incomplete: ${JSON.stringify(closed)}; ` +
+      `database status=${authoritativeRound.status}`
+    )
+  }
+  if (!closed.ok) {
+    console.log(
+      'GM call response was unsuccessful, but database shows closed.'
+    )
   }
 
   const finalized = await callable('finalizeRound', gm.idToken, {})
