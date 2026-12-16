@@ -59,3 +59,36 @@ Open `http://127.0.0.1:5000/gm` and use the local test password.
 Confirm `curl -sS http://127.0.0.1:9000/.json?ns=demo-exam-day-resilience-default-rtdb` reports only demo data. Check that the browser's Network tab sends requests to loopback ports, not live `googleapis.com`, `firebaseio.com`, or `firebasedatabase.app` endpoints. Production Firebase configuration is compiled only by the normal Vite mode.
 
 Never use the production GM password for emulator testing. All recovery and fault-injection tests must use this demo project.
+
+## 6. Round 4 interrupted-finalization test
+
+This controlled fault test runs only against the demo project and is hard-gated
+inside the Function on BOTH the Firebase Authentication and Realtime Database
+emulator environment variables, project ID, game ID, and Round 4.
+
+1. Complete Round 3 and use **Emergency: Skip Leaderboard & Start Round 4**
+   if needed. When Round 4 reaches voting, click **Close Voting**.
+2. **Do not** click the dashboard's Finalize Result button yet.
+3. Confirm Round 4 shows `closed`. The script will refuse to run if a Round 4
+   elimination record already exists.
+4. Pull the review branch and run Functions lint/build while emulators are
+   running. Verify the Functions Emulator detects/reloads the updated build.
+5. Run the script below in a separate terminal:
+
+```bash
+cd ~/champion-game-2026
+read -rs -p "LOCAL emulator GM password: " EXAM_DAY_TEST_GM_PASSWORD; echo
+export EXAM_DAY_TEST_GM_PASSWORD
+node scripts/test-interrupted-finalization.mjs
+unset EXAM_DAY_TEST_GM_PASSWORD
+```
+
+Expected outcomes: first callable request fails deliberately AFTER saving the
+authoritative elimination and video ID; `currentRound` stays `closed`, and
+scores/video remain untouched. A second request without the injection flag
+completes Round 4 and uses the same elimination and video command ID.
+
+The script and fault flag are emulator-test tools. They must not be used with
+production accounts, data or endpoints. This tests a single interruption
+scenario, not simultaneous competing finalization requests or a server crash
+in every possible instruction boundary.
