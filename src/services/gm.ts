@@ -40,12 +40,17 @@ export async function startDemoRound(): Promise<void> {
     const callable = httpsCallable<{ gameId: string }, CallableResult>(
         functions,
         'startDemoRound',
+    { timeout: 20000 },
     )
 
     try {
         await callable({ gameId: GAME_ID })
     } catch (error: unknown) {
         const code = extractCallableCode(error)
+
+        if (code === 'deadline-exceeded') {
+            throw new Error('The request timed out. Check the current game status before retrying; the action may already have succeeded.', { cause: error })
+        }
 
         if (code === 'unauthenticated') {
             throw new Error('You must be signed in to start a round.', { cause: error })
@@ -71,12 +76,17 @@ export async function closeVoting(): Promise<void> {
     const callable = httpsCallable<{ gameId: string }, CallableResult>(
         functions,
         'closeVoting',
+    { timeout: 20000 },
     )
 
     try {
         await callable({ gameId: GAME_ID })
     } catch (error: unknown) {
         const code = extractCallableCode(error)
+
+        if (code === 'deadline-exceeded') {
+            throw new Error('The request timed out. Check the current game status before retrying; the action may already have succeeded.', { cause: error })
+        }
 
         if (code === 'unauthenticated') {
             throw new Error('You must be signed in to close voting.', { cause: error })
@@ -99,6 +109,7 @@ export async function finalizeRound(): Promise<ChampionId> {
     const callable = httpsCallable<{ gameId: string }, FinalizeRoundResult>(
         functions,
         'finalizeRound',
+    { timeout: 20000 },
     )
 
     try {
@@ -106,6 +117,10 @@ export async function finalizeRound(): Promise<ChampionId> {
         return response.data.eliminatedChampion
     } catch (error: unknown) {
         const code = extractCallableCode(error)
+
+        if (code === 'deadline-exceeded') {
+            throw new Error('The request timed out. Check the current game status before retrying; the action may already have succeeded.', { cause: error })
+        }
 
         if (code === 'unauthenticated') {
             throw new Error('You must be signed in to finalize the round.', { cause: error })
@@ -128,6 +143,7 @@ export async function startNextRound(): Promise<number> {
     const callable = httpsCallable<{ gameId: string }, StartNextRoundResult>(
         functions,
         'startNextRound',
+    { timeout: 20000 },
     )
 
     try {
@@ -135,6 +151,10 @@ export async function startNextRound(): Promise<number> {
         return response.data.roundNumber
     } catch (error: unknown) {
         const code = extractCallableCode(error)
+
+        if (code === 'deadline-exceeded') {
+            throw new Error('The request timed out. Check the current game status before retrying; the action may already have succeeded.', { cause: error })
+        }
 
         if (code === 'unauthenticated') {
             throw new Error('You must be signed in to start the next round.', { cause: error })
@@ -157,12 +177,17 @@ export async function buildLeaderboard(): Promise<void> {
     const callable = httpsCallable<{ gameId: string }, BuildLeaderboardResult>(
         functions,
         'buildLeaderboard',
+    { timeout: 20000 },
     )
 
     try {
         await callable({ gameId: GAME_ID })
     } catch (error: unknown) {
         const code = extractCallableCode(error)
+
+        if (code === 'deadline-exceeded') {
+            throw new Error('The request timed out. Check the current game status before retrying; the action may already have succeeded.', { cause: error })
+        }
 
         if (code === 'unauthenticated') {
             throw new Error('You must be signed in to build the leaderboard.', { cause: error })
@@ -185,12 +210,17 @@ export async function prepareFinalResult(): Promise<void> {
     const callable = httpsCallable<{ gameId: string }, FinalResultActionResult>(
         functions,
         'prepareFinalResult',
+    { timeout: 20000 },
     )
 
     try {
         await callable({ gameId: GAME_ID })
     } catch (error: unknown) {
         const code = extractCallableCode(error)
+
+        if (code === 'deadline-exceeded') {
+            throw new Error('The request timed out. Check the current game status before retrying; the action may already have succeeded.', { cause: error })
+        }
 
         if (code === 'unauthenticated') {
             throw new Error('You must be signed in to prepare final result.', { cause: error })
@@ -213,12 +243,17 @@ export async function startTiebreak(): Promise<void> {
     const callable = httpsCallable<{ gameId: string }, CallableResult>(
         functions,
         'startTiebreak',
+    { timeout: 20000 },
     )
 
     try {
         await callable({ gameId: GAME_ID })
     } catch (error: unknown) {
         const code = extractCallableCode(error)
+
+        if (code === 'deadline-exceeded') {
+            throw new Error('The request timed out. Check the current game status before retrying; the action may already have succeeded.', { cause: error })
+        }
 
         if (code === 'unauthenticated') {
             throw new Error('You must be signed in to start tiebreak.', { cause: error })
@@ -241,12 +276,17 @@ export async function closeTiebreakVoting(): Promise<void> {
     const callable = httpsCallable<{ gameId: string }, CallableResult>(
         functions,
         'closeTiebreakVoting',
+    { timeout: 20000 },
     )
 
     try {
         await callable({ gameId: GAME_ID })
     } catch (error: unknown) {
         const code = extractCallableCode(error)
+
+        if (code === 'deadline-exceeded') {
+            throw new Error('The request timed out. Check the current game status before retrying; the action may already have succeeded.', { cause: error })
+        }
 
         if (code === 'unauthenticated') {
             throw new Error('You must be signed in to close tiebreak voting.', { cause: error })
@@ -269,12 +309,17 @@ export async function finalizeTiebreak(): Promise<void> {
     const callable = httpsCallable<{ gameId: string }, FinalResultActionResult>(
         functions,
         'finalizeTiebreak',
+    { timeout: 20000 },
     )
 
     try {
         await callable({ gameId: GAME_ID })
     } catch (error: unknown) {
         const code = extractCallableCode(error)
+
+        if (code === 'deadline-exceeded') {
+            throw new Error('The request timed out. Check the current game status before retrying; the action may already have succeeded.', { cause: error })
+        }
 
         if (code === 'unauthenticated') {
             throw new Error('You must be signed in to finalize tiebreak.', { cause: error })
@@ -297,12 +342,17 @@ export async function resetGame(): Promise<void> {
     const callable = httpsCallable<{ gameId: string }, CallableResult>(
         functions,
         'resetGame',
+    { timeout: 20000 },
     )
 
     try {
         await callable({ gameId: GAME_ID })
     } catch (error: unknown) {
         const code = extractCallableCode(error)
+
+        if (code === 'deadline-exceeded') {
+            throw new Error('The request timed out. Check the current game status before retrying; the action may already have succeeded.', { cause: error })
+        }
 
         if (code === 'unauthenticated') {
             throw new Error('You must be signed in to reset the game.', { cause: error })
