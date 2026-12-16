@@ -51,7 +51,7 @@ if (!authResponse.ok && user?.error?.message === 'EMAIL_EXISTS') {
   throw new Error(`Auth emulator registration failed: ${JSON.stringify(user)}`)
 }
 
-const permissionUrl = `http://127.0.0.1:9000/games/${GAME}/admin/gmUids/${encodeURIComponent(user.localId)}.json?ns=${PROJECT}-default-rtdb&auth=owner`
+const permissionUrl = `http://127.0.0.1:9000/games/${GAME}/admin/gmUids/${encodeURIComponent(user.localId)}.json?ns=${PROJECT}-default-rtdb&access_token=owner`
 const permissionResponse = await fetch(permissionUrl, {
   method: 'PUT',
   headers: { 'content-type': 'application/json' },
