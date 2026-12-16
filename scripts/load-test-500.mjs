@@ -7,7 +7,10 @@
 import {mkdir, writeFile} from 'node:fs/promises'
 
 const PROJECT = 'demo-exam-day-resilience'
-const COUNT = 500
+const COUNT = Number(process.env.EXAM_DAY_LOAD_COUNT ?? 500)
+if (!Number.isInteger(COUNT) || COUNT < 1 || COUNT > 500) {
+  throw new Error('EXAM_DAY_LOAD_COUNT must be an integer from 1 to 500.')
+}
 const WINDOW_MS = 30000
 const RAMP_MS = 25000
 const ROUND = 2
@@ -159,7 +162,7 @@ try {
     throw new Error('Refusing to overwrite an existing synthetic game.')
   }
 
-  console.log('Creating 500 LOCAL anonymous authentication users...')
+  console.log(`Creating ${COUNT} LOCAL anonymous authentication users...`)
   const participants = new Array(COUNT)
   await pool(COUNT, 20, async (i) => {
     participants[i] = await createParticipant()
@@ -210,7 +213,7 @@ try {
   // Duplicate submissions use the same participant identity, not a new user.
   await sleep(Math.max(0, start + 26000 - performance.now()))
   const pendingDuplicates = Promise.all(
-    participants.slice(0, 10).map((participant, i) =>
+    participants.slice(0, Math.min(10, COUNT)).map((participant, i) =>
       callable('submitChampionChoice', participant.token, {
         championId: CHAMPIONS[(i + 1) % CHAMPIONS.length],
       })
