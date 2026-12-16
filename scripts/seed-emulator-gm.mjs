@@ -7,8 +7,8 @@ const EMAIL = 'it_dept@rumeparkhotel.com.my'
 const GAME = 'game001'
 const password = process.env.EXAM_DAY_TEST_GM_PASSWORD
 
-if (!password || password.length < 8) {
-  throw new Error('Set EXAM_DAY_TEST_GM_PASSWORD (at least 8 characters) for the LOCAL emulator.')
+if (!password) {
+  throw new Error('Set EXAM_DAY_TEST_GM_PASSWORD for the LOCAL emulator.')
 }
 if (process.env.FIREBASE_PROJECT_ID &&
     process.env.FIREBASE_PROJECT_ID !== PROJECT) {
