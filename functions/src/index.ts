@@ -10,7 +10,15 @@ import {HttpsError, onCall} from "firebase-functions/v2/https";
 
 setGlobalOptions({maxInstances: 10});
 
-initializeApp();
+// Local demo project uses an explicit database namespace to match the
+// emulator-only frontend and seed script. Production initialization is unchanged.
+const localDemoProject = process.env.GCLOUD_PROJECT ===
+  "demo-exam-day-resilience" &&
+  !!process.env.FIREBASE_DATABASE_EMULATOR_HOST;
+
+initializeApp(localDemoProject ? {
+  databaseURL: "https://demo-exam-day-resilience-default-rtdb.firebaseio.com",
+} : undefined);
 
 type ChampionId = "heracles" | "achilles" | "perseus" | "theseus";
 
