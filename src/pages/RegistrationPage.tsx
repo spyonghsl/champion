@@ -86,7 +86,7 @@ function RegistrationPage({ uid, onRegistered }: RegistrationPageProps) {
 
   return (
     <>
-      <p className="tagline">Choose. Survive. Conquer.</p>
+      <p className="tagline">Choose. Survive. Detention</p>
       <form onSubmit={handleSubmit}>
         <div>
           <label htmlFor="nickname" className="form-label">

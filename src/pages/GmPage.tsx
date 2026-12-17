@@ -7,6 +7,7 @@ import {
   buildLeaderboard,
   closeTiebreakVoting,
   closeVoting,
+  recoverCountdown,
   finalizeRound,
   finalizeTiebreak,
   prepareFinalResult,
@@ -53,7 +54,7 @@ function GmPage() {
   if (isLoading) {
     return (
       <main>
-        <h1>BATTLE OF CHAMPIONS</h1>
+        <h1>Exam Day</h1>
         <p className="gm-page-subtitle">GM DASHBOARD</p>
         <p>Loading...</p>
       </main>
@@ -63,7 +64,7 @@ function GmPage() {
   if (!user) {
     return (
       <main>
-        <h1>BATTLE OF CHAMPIONS</h1>
+        <h1>Exam Day</h1>
         <p className="gm-page-subtitle">GM DASHBOARD</p>
         <GmLoginForm />
       </main>
@@ -72,7 +73,7 @@ function GmPage() {
 
   return (
     <main>
-      <h1>BATTLE OF CHAMPIONS</h1>
+      <h1>Exam Day</h1>
       <p className="gm-page-subtitle">GM DASHBOARD</p>
       <GmControls />
     </main>
@@ -133,6 +134,7 @@ function GmControls() {
   const [isActing, setIsActing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [finalizationRetryRound, setFinalizationRetryRound] = useState<number | null>(null)
 
   useEffect(() => subscribeToCurrentRound(setRound), [])
   useEffect(() => subscribeToLeaderboard(setLeaderboard), [])
@@ -188,6 +190,22 @@ function GmControls() {
     }
   }
 
+  async function handleRecoverCountdown() {
+    if (!confirm('Open voting now? Use only if the countdown did not advance automatically.')) {
+      return
+    }
+    setIsActing(true)
+    setError(null)
+    try {
+      await recoverCountdown()
+      setSuccessMessage('Voting opened.')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to recover countdown.')
+    } finally {
+      setIsActing(false)
+    }
+  }
+
   async function handleCloseVoting() {
     setIsActing(true)
     setError(null)
@@ -205,18 +223,26 @@ function GmControls() {
     setError(null)
     try {
       await finalizeRound()
+      setFinalizationRetryRound(null)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to finalize round.')
+      setFinalizationRetryRound(round?.roundNumber ?? null)
+      const detail = err instanceof Error ? err.message : 'Failed to finalize round.'
+      setError(`${detail} If this round remains closed, retry finalization. The previous elimination decision will be reused.`)
     } finally {
       setIsActing(false)
     }
   }
 
-  async function handleStartNextRound() {
+  async function handleStartNextRound(skipLeaderboard = false) {
+    if (skipLeaderboard && !confirm(
+      'Skip this round\'s leaderboard and start the next round? The scoreboard may be incomplete. Registrations and scores will be preserved.'
+    )) {
+      return
+    }
     setIsActing(true)
     setError(null)
     try {
-      await startNextRound()
+      await startNextRound(skipLeaderboard)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to start next round.')
     } finally {
@@ -316,7 +342,18 @@ function GmControls() {
     }
 
     if (round.status === 'countdown') {
-      return <p>Countdown in progress. Waiting to open voting...</p>
+      return (
+        <>
+          <p>Countdown in progress. Voting normally opens automatically.</p>
+          <button
+            type="button"
+            onClick={() => void handleRecoverCountdown()}
+            disabled={isActing}
+          >
+            Emergency: Open Voting Now
+          </button>
+        </>
+      )
     }
 
     if (round.status === 'voting') {
@@ -338,7 +375,7 @@ function GmControls() {
           onClick={() => void handleFinalizeRound()}
           disabled={isActing}
         >
-          Finalize Result
+          {finalizationRetryRound === round.roundNumber ? 'Retry Finalization' : 'Finalize Result'}
         </button>
       )
     }
@@ -435,6 +472,17 @@ function GmControls() {
                 disabled={isActing}
               >
                 {round.roundNumber === 4 ? 'Build Final Leaderboard' : 'Build Leaderboard'}
+              </button>
+            ) : null}
+
+          {needsLeaderboardBuild && buttonLabel
+            ? (
+              <button
+                type="button"
+                onClick={() => void handleStartNextRound(true)}
+                disabled={isActing}
+              >
+                Emergency: Skip Leaderboard &amp; {buttonLabel}
               </button>
             ) : null}
 

@@ -3,7 +3,7 @@
     "games": {
       "$gameId": {
         "currentRound": {
-          ".read": "auth != null",
+          ".read": true,
           ".write": false
         },
         "participants": {

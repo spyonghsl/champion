@@ -10,7 +10,15 @@ import {HttpsError, onCall} from "firebase-functions/v2/https";
 
 setGlobalOptions({maxInstances: 10});
 
-initializeApp();
+// Local demo project uses an explicit database namespace to match the
+// emulator-only frontend and seed script. Production stays unchanged.
+const localDemoProject = process.env.GCLOUD_PROJECT ===
+  "demo-exam-day-resilience" &&
+  !!process.env.FIREBASE_DATABASE_EMULATOR_HOST;
+
+initializeApp(localDemoProject ? {
+  databaseURL: "https://demo-exam-day-resilience-default-rtdb.firebaseio.com",
+} : undefined);
 
 type ChampionId = "heracles" | "achilles" | "perseus" | "theseus";
 
@@ -31,6 +39,7 @@ interface SubmitChampionChoiceRequest {
 
 interface GameActionRequest {
   gameId?: unknown;
+  skipLeaderboard?: unknown;
 }
 
 interface BuildLeaderboardRequest {
@@ -159,6 +168,31 @@ interface TiebreakSubmissionRecord {
 
 interface TiebreakFinalizedResultRecord {
   eliminatedChampion: ChampionId;
+}
+
+/**
+ * Loads a database value before running a conditional transaction.
+ * RTDB can initially call a transaction updater with an uncached null value.
+ * Keep the listener active until completion to avoid aborting on that null.
+ * @param {Reference} ref Database location to transition.
+ * @param {Function} update Conditional updater.
+ * @return {Promise<object>} Result of the transaction.
+ */
+async function transactionWithLoadedValue(
+  ref: Reference,
+  update: (value: unknown) => unknown
+) {
+  let stopListening: (() => void) | undefined;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const onValue = () => resolve();
+      stopListening = () => ref.off("value", onValue);
+      ref.on("value", onValue, reject);
+    });
+    return await ref.transaction(update, undefined, false);
+  } finally {
+    stopListening?.();
+  }
 }
 
 /**
@@ -1063,12 +1097,31 @@ export const startDemoRound = onCall<GameActionRequest>(
     }
 
     const startedAt = Date.now();
-    await currentRoundRef.update({
-      status: "voting",
-      startedAt,
-      endsAt: startedAt + 20000,
-      closedAt: null,
-    });
+    const opened = await transactionWithLoadedValue(
+      currentRoundRef,
+      (current) => {
+        if (!current || typeof current !== "object") {
+          return;
+        }
+        const latest = current as CurrentRound;
+        if (latest.status !== "countdown" ||
+            Number(latest.roundNumber) !== 1) {
+          return;
+        }
+        return {
+          ...latest,
+          status: "voting",
+          startedAt,
+          endsAt: startedAt + 20000,
+          closedAt: null,
+        };
+      }
+    );
+    if (!opened.committed) {
+      logger.info("Countdown already advanced; delayed transition skipped.", {
+        gameId,
+      });
+    }
 
     return {ok: true};
   }
@@ -1198,10 +1251,18 @@ export const startNextRound = onCall<GameActionRequest>(
       const leaderboardRoundNumber = toFiniteNumber(leaderboardSnapshot.val());
 
       if (leaderboardRoundNumber !== roundNumber) {
-        throw new HttpsError(
-          "failed-precondition",
-          "Build leaderboard before starting the next round."
-        );
+        if (request.data?.skipLeaderboard !== true) {
+          throw new HttpsError(
+            "failed-precondition",
+            "Build leaderboard before starting the next round."
+          );
+        }
+        logger.warn("GM bypassed missing leaderboard to advance round", {
+          gameId,
+          uid: request.auth.uid,
+          roundNumber,
+          nextRoundNumber,
+        });
       }
     }
 
@@ -1255,14 +1316,91 @@ export const startNextRound = onCall<GameActionRequest>(
     }
 
     const startedAt = Date.now();
-    await currentRoundRef.update({
-      status: "voting",
-      startedAt,
-      endsAt: startedAt + 20000,
-      closedAt: null,
-    });
+    const opened = await transactionWithLoadedValue(
+      currentRoundRef,
+      (current) => {
+        if (!current || typeof current !== "object") {
+          return;
+        }
+        const latest = current as CurrentRound;
+        if (latest.status !== "countdown" ||
+            Number(latest.roundNumber) !== nextRoundNumber) {
+          return;
+        }
+        return {
+          ...latest,
+          status: "voting",
+          startedAt,
+          endsAt: startedAt + 20000,
+          closedAt: null,
+        };
+      }
+    );
+    if (!opened.committed) {
+      logger.info("Countdown already advanced; delayed transition skipped.", {
+        gameId,
+      });
+    }
 
     return {ok: true, roundNumber: nextRoundNumber};
+  }
+);
+
+/**
+ * GM-only recovery for a countdown that did not open voting.
+ * Atomic transition prevents overwriting a round already advanced or closed.
+ */
+export const recoverCountdown = onCall<GameActionRequest>(
+  async (request) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "Authentication is required.");
+    }
+
+    const gameId = request.data?.gameId;
+    if (!isValidGameId(gameId)) {
+      throw new HttpsError("invalid-argument", "A valid gameId is required.");
+    }
+
+    await requireGm(request.auth.uid, gameId);
+
+    const currentRoundRef = getDatabase().ref(`games/${gameId}/currentRound`);
+    const startedAt = Date.now();
+    const result = await transactionWithLoadedValue(
+      currentRoundRef,
+      (current) => {
+        if (!current || typeof current !== "object") {
+          return;
+        }
+        const round = current as CurrentRound;
+        const roundNumber = Number(round.roundNumber);
+        if (round.status !== "countdown" ||
+            !Number.isInteger(roundNumber) ||
+            roundNumber < 1 || roundNumber > 4) {
+          return;
+        }
+        return {
+          ...round,
+          status: "voting",
+          startedAt,
+          endsAt: startedAt + 20000,
+          closedAt: null,
+        };
+      }
+    );
+
+    if (!result.committed) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Round is no longer in countdown. Refresh GM controls before retrying."
+      );
+    }
+
+    logger.warn("GM recovered a round countdown", {
+      gameId,
+      uid: request.auth.uid,
+      roundNumber: result.snapshot.child("roundNumber").val(),
+    });
+    return {ok: true};
   }
 );
 
@@ -1306,9 +1444,22 @@ export const finalizeRound = onCall<GameActionRequest>(
 
     const currentRound = snapshotValue as RoundRecord;
     if (currentRound.status === "result") {
+      // A previous request may have finished after the GM client timed out.
+      // Repeated finalization returns the persisted result without replaying
+      // video commands or rewriting scores.
+      const roundNumber = Number(currentRound.roundNumber);
+      const resultSnapshot = await db.ref(
+        `games/${gameId}/roundResults/${roundNumber}`
+      ).get();
+      const persisted = resultSnapshot.val() as RoundResultRecord | null;
+      if (persisted && persisted.status === "finalized" &&
+          isChampionId(persisted.eliminatedChampion) &&
+          currentRound.eliminatedChampion === persisted.eliminatedChampion) {
+        return {ok: true, eliminatedChampion: persisted.eliminatedChampion};
+      }
       throw new HttpsError(
         "failed-precondition",
-        "Round is already finalized."
+        "Round result requires inspection before retrying."
       );
     }
 

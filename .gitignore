@@ -4,6 +4,7 @@ functions/node_modules/
 
 # Build output
 dist/
+dist-emulator/
 dist-ssr/
 functions/lib/
 

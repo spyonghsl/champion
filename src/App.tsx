@@ -117,7 +117,7 @@ function PlayerPage() {
 
   return (
     <main>
-      <h1>Battle of Champions</h1>
+      <h1>Exam Day</h1>
       {renderContent()}
     </main>
   )
